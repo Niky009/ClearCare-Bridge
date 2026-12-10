@@ -1,0 +1,8 @@
+flask
+flask-cors
+google-genai
+pymupdf
+pillow
+python-dotenv
+edge-tts
+gTTS

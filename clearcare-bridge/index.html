@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-src https://www.openstreetmap.org; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta name="description" content="ClearCare Bridge explains lab report values in English, Hindi and Gujarati and prepares a one-page visit brief for your OPD visit. It does not diagnose.">
+    <meta name="theme-color" content="#0F766E">
+    <title>ClearCare Bridge · Lab report explainer</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+    <header id="nav-header" class="glass">
+      <h1 class="brand">ClearCare Bridge</h1>
+      <nav aria-label="Role view switcher">
+        <div id="role-switch" class="role-switch" role="group" aria-label="Choose role view">
+          <button type="button" data-role="patient" aria-pressed="true" aria-label="Switch to Patient view" data-i18n="rolePatient">Patient</button>
+          <button type="button" data-role="caregiver" aria-pressed="false" aria-label="Switch to Caregiver view" data-i18n="roleCaregiver">Caregiver</button>
+          <button type="button" data-role="doctor" aria-pressed="false" aria-label="Switch to Doctor view" data-i18n="roleDoctor">Doctor</button>
+        </div>
+      </nav>
+      <span id="role-badge" class="role-badge" role="status" aria-live="polite" hidden></span>
+      <div class="header-tools">
+        <label class="sr-only" for="lang-select" data-i18n="language">Language</label>
+        <select id="lang-select" aria-label="Select display and audio language">
+          <option value="en">English</option>
+          <option value="hi">हिंदी</option>
+          <option value="gu">ગુજરાતી</option>
+        </select>
+        <button type="button" id="policy-toggle" class="ghost" aria-expanded="false" aria-controls="policy-popover" aria-label="Show zero-diagnosis safety policy" data-i18n="verified">Zero-Diagnosis Verified</button>
+        <button type="button" id="delete-data" class="ghost" aria-label="Delete all my session data and storage immediately" data-i18n="deleteData">Delete My Data</button>
+      </div>
+      <div id="policy-popover" class="popover card glass" role="region" aria-label="Zero-diagnosis policy details" hidden>
+        <p data-i18n="policy">ClearCare Bridge explains what printed lab numbers mean. It never diagnoses, prescribes or replaces your doctor.</p>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="upload-zone" class="bento bento-upload" aria-labelledby="upload-title">
+        <article class="card glass" id="dropzone-card">
+          <h2 id="upload-title" data-i18n="uploadTitle">Your lab report</h2>
+          <label id="dropzone" for="file-input" aria-label="Upload PDF, JPG, or PNG lab report">
+            <span data-i18n="dropHint">Drop a PDF, JPG or PNG here, or click to choose a file</span>
+            <input id="file-input" class="sr-only" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" aria-label="Choose lab report PDF or image file">
+          </label>
+          <p id="file-status" class="status" role="status" aria-live="polite"></p>
+          <p class="privacy" data-i18n="privacy">Privacy: files are processed only in temporary memory (RAM) for analysis, never saved to disk, and immediately erased when you press Delete My Data.</p>
+          <button type="button" id="load-sample" class="secondary" aria-label="Load sample 2-date CBC lab report" data-i18n="loadSample">Load Sample 2-Date CBC Report</button>
+        </article>
+
+        <article class="card glass" id="manual-card">
+          <h2 id="manual-card-title" data-i18n="manualTitle">Enter values</h2>
+          <div class="table-wrap">
+            <table aria-labelledby="manual-card-title">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="colName">Test name</th>
+                  <th scope="col" data-i18n="colResult">Result</th>
+                  <th scope="col" data-i18n="colUnit">Unit</th>
+                  <th scope="col" data-i18n="colLow">Ref low</th>
+                  <th scope="col" data-i18n="colHigh">Ref high</th>
+                  <th scope="col" data-i18n="colPrev">Previous (optional)</th>
+                  <th scope="col"><span class="sr-only" data-i18n="removeRow">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="add-row" class="secondary" aria-label="Add another lab test row" data-i18n="addRow">+ Add Row</button>
+            <button type="button" id="explain" aria-label="Analyze and explain entered lab values" data-i18n="explain">Explain Report</button>
+          </div>
+          <p id="form-error" class="status" role="alert"></p>
+        </article>
+      </section>
+
+      <section id="role-dashboard" aria-labelledby="dash-title">
+        <h2 id="dash-title" class="sr-only" data-i18n="dashTitle">Results dashboard</h2>
+        <div class="tabs" role="tablist" aria-label="Dashboard sections">
+          <button type="button" role="tab" id="tab-report" data-tab="report" aria-selected="true" aria-controls="panel-report" aria-label="Open Report View tab" data-i18n="tabReport">Report View</button>
+          <button type="button" role="tab" id="tab-chat" data-tab="chat" aria-selected="false" aria-controls="care-chat" aria-label="Open Care Chat tab" data-i18n="tabChat">Care Chat</button>
+          <button type="button" role="tab" id="tab-hospitals" data-tab="hospitals" aria-selected="false" aria-controls="hospital-finder" aria-label="Open Hospital Finder tab" data-i18n="tabHospitals">Hospital Finder</button>
+        </div>
+
+        <div id="panel-report" role="tabpanel" data-panel="report" aria-labelledby="tab-report">
+          <!-- Isolated Patient Container -->
+          <section id="patient-view" class="bento-role bento-patient" data-role-view="patient" aria-label="Patient view">
+            <article class="card glass summary bento-span">
+              <h2 data-i18n="summaryTitle">In plain words</h2>
+              <p id="patient-summary"></p>
+              <button type="button" id="listen-summary" class="listen" aria-label="Listen to plain-language summary audio" data-i18n="listenSummary">Listen Summary</button>
+            </article>
+            <div id="biomarker-grid" class="bento-2col bento-span"></div>
+            <article class="card glass bento-span" id="patient-systems-card" hidden>
+              <h2 data-i18n="systemsTitle">Body Systems Overview</h2>
+              <div id="patient-systems" class="bento-2col"></div>
+              <p id="systems-disclaimer" class="note"></p>
+            </article>
+            <article class="card glass bento-span" id="patient-questions-card">
+              <h2 data-i18n="patientQuestionsTitle">Questions to Ask Your Doctor</h2>
+              <ul id="patient-questions" class="questions"></ul>
+              <div class="share-actions">
+                <button type="button" id="patient-export-brief" aria-label="Export printable 1-page Visit Brief" data-i18n="exportBrief">Export 1-Page Visit Brief</button>
+                <button type="button" id="patient-copy-doctor-link" class="secondary" aria-label="Copy Doctor Triage share link" data-i18n="copyDoctorLink">Copy Doctor Triage Link</button>
+              </div>
+            </article>
+          </section>
+
+          <!-- Isolated Caregiver Container -->
+          <section id="caregiver-view" class="bento-role bento-caregiver" data-role-view="caregiver" aria-label="Caregiver view" hidden>
+            <article class="card glass" id="checklist-card">
+              <h2 data-i18n="checklistTitle">Before the OPD visit</h2>
+              <ul id="checklist" class="checklist"></ul>
+            </article>
+            <article class="card glass" id="questions-card">
+              <h2 data-i18n="questionsTitle">Questions to ask (suggested)</h2>
+              <ul id="suggested-questions" class="questions"></ul>
+            </article>
+            <article class="card glass bento-span" id="share-card">
+              <h2 data-i18n="shareTitle">Share Role-Isolated Links</h2>
+              <p class="note" data-i18n="shareHint">Share a view without passwords. Each link opens only that person's view.</p>
+              <div class="share-actions">
+                <button type="button" id="export-brief" aria-label="Export printable 1-page Visit Brief" data-i18n="exportBrief">Export 1-Page Visit Brief</button>
+                <button type="button" id="copy-patient-link" class="secondary" aria-label="Copy Patient audio share link" data-i18n="copyPatientLink">Copy Patient Audio Link</button>
+                <button type="button" id="copy-doctor-link" class="secondary" aria-label="Copy Doctor triage share link" data-i18n="copyDoctorLink">Copy Doctor Triage Link</button>
+              </div>
+            </article>
+          </section>
+
+          <!-- Isolated Doctor Container (Clinical Triage & Deltas ONLY) -->
+          <section id="doctor-view" class="bento-role bento-doctor" data-role-view="doctor" aria-label="Doctor clinical triage view" hidden>
+            <article class="card glass banner bento-span" id="doctor-empty-card" hidden>
+              <h2 data-i18n="doctorEmptyTitle">Zero-Upload Doctor View</h2>
+              <p data-i18n="doctorEmptyMsg">Doctors do not upload reports—open a shared Doctor Triage Link or 1-Page Visit Brief prepared by the patient or caregiver.</p>
+            </article>
+            <article class="card glass bento-span" id="doctor-triage-card">
+              <h2 id="doctor-triage-title" data-i18n="triageTitle">10-second triage</h2>
+              <div class="table-wrap">
+                <table class="triage" aria-labelledby="doctor-triage-title">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="colTest">Test</th>
+                      <th scope="col" data-i18n="colResult">Result</th>
+                      <th scope="col" data-i18n="colRef">Reference</th>
+                      <th scope="col" data-i18n="colStatus">Status</th>
+                      <th scope="col" data-i18n="colChange">Change vs previous</th>
+                    </tr>
+                  </thead>
+                  <tbody id="triage-body"></tbody>
+                </table>
+              </div>
+            </article>
+            <article class="card glass bento-span" id="doctor-deltas-card">
+              <h2 data-i18n="deltasTitle">Clinical deltas (prior vs. current)</h2>
+              <ul id="doctor-deltas" class="delta-grid"></ul>
+            </article>
+          </section>
+        </div>
+
+        <section id="care-chat" role="tabpanel" data-panel="chat" aria-labelledby="tab-chat" hidden>
+          <article class="card glass">
+            <h2 data-i18n="chatTitle">Shared care chat</h2>
+            <p class="banner" data-i18n="emergency">Not for emergencies. For chest pain, severe breathlessness, heavy bleeding or fainting, call 112 or go to the nearest emergency department now.</p>
+            <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
+            <form id="chat-form" class="chat-form">
+              <label class="sr-only" for="chat-role" data-i18n="speakAs">Speaking as</label>
+              <select id="chat-role" aria-label="Select chat sender role">
+                <option value="patient" data-i18n="rolePatient">Patient</option>
+                <option value="caregiver" data-i18n="roleCaregiver">Caregiver</option>
+                <option value="doctor" data-i18n="roleDoctor">Doctor</option>
+              </select>
+              <label class="sr-only" for="chat-input" data-i18n="messagePlaceholder">Type a question for the care team</label>
+              <input id="chat-input" type="text" maxlength="500" required autocomplete="off">
+              <button type="submit" aria-label="Send chat message" data-i18n="send">Send</button>
+              <button type="button" id="ask-ai" class="secondary" aria-label="Ask non-diagnostic AI helper" data-i18n="askAi">Ask AI Helper</button>
+            </form>
+            <p id="chat-ai-status" class="note" role="status" aria-live="polite"></p>
+          </article>
+        </section>
+
+        <section id="hospital-finder" role="tabpanel" data-panel="hospitals" aria-labelledby="tab-hospitals" hidden>
+          <article class="card glass">
+            <h2 data-i18n="tabHospitals">Hospital Finder</h2>
+            <div class="filters" role="search" aria-label="Filter hospital directory">
+              <label><span data-i18n="city">City</span><select id="city-filter" aria-label="Filter hospitals by city"></select></label>
+              <label><span data-i18n="specialty">Specialty</span><select id="specialty-filter" aria-label="Filter hospitals by specialty"></select></label>
+              <div class="filter-actions">
+                <button type="button" id="locate-me" class="secondary" aria-label="Find nearest hospitals using my current location" data-i18n="useLocation">Use My Location</button>
+                <a id="maps-nearby" class="btn-link" href="https://www.google.com/maps/search/?api=1&query=hospitals+near+me" target="_blank" rel="noopener noreferrer" aria-label="Search real hospitals near me on Google Maps" data-i18n="nearbyMaps">Search Real Hospitals on Maps</a>
+              </div>
+            </div>
+            <p id="location-status" class="note" role="status" aria-live="polite"></p>
+            <div class="hospital-bento">
+              <div class="map-panel">
+                <div class="map-frame-wrap">
+                  <iframe id="hospital-map" title="Interactive hospital location map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                </div>
+                <p id="map-caption" class="note"></p>
+              </div>
+              <div class="hospital-list-wrap">
+                <p class="note" data-i18n="hospitalNote">Demo directory with fictional sample listings. Before visiting, check accreditation and contact details directly with the facility.</p>
+                <ul id="hospital-grid" class="hospital-list"></ul>
+                <p id="hospital-empty" class="status" data-i18n="noMatch" hidden>No listings match these filters.</p>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+    </main>
+
+    <footer id="safety-disclaimer" class="glass">
+      <p data-i18n="disclaimer">Non-diagnostic summary based on the values entered. It does not diagnose, prescribe or replace medical advice. Discuss every result with your doctor.</p>
+    </footer>
+
+    <dialog id="visit-brief-modal" aria-labelledby="brief-title">
+      <article class="brief">
+        <h2 id="brief-title" data-i18n="briefTitle">Visit Brief</h2>
+        <p id="brief-date" class="note"></p>
+        <h3 data-i18n="flagged">Results outside the printed range</h3>
+        <div class="table-wrap">
+          <table class="triage">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="colTest">Test</th>
+                <th scope="col" data-i18n="colResult">Result</th>
+                <th scope="col" data-i18n="colRef">Reference</th>
+                <th scope="col" data-i18n="colStatus">Status</th>
+              </tr>
+            </thead>
+            <tbody id="brief-flagged"></tbody>
+          </table>
+        </div>
+        <h3 data-i18n="pinnedQs">Questions to ask</h3>
+        <ol id="brief-questions" class="questions"></ol>
+        <p class="note" data-i18n="disclaimer">Non-diagnostic summary based on the values entered. It does not diagnose, prescribe or replace medical advice. Discuss every result with your doctor.</p>
+      </article>
+      <div class="dialog-actions no-print">
+        <button type="button" id="print-brief" aria-label="Print or save Visit Brief as PDF" data-i18n="print">Print or save as PDF</button>
+        <button type="button" id="close-brief" class="secondary" aria-label="Close Visit Brief dialog" data-i18n="close">Close</button>
+      </div>
+    </dialog>
+  </body>
+</html>
