@@ -314,6 +314,27 @@ function el(tag, attrs = {}, children = []) {
   return node;
 }
 
+// Batch DOM updates through a DocumentFragment to minimize reflows.
+function renderBatch(container, nodes) {
+  if (!container) return;
+  const frag = document.createDocumentFragment();
+  nodes.forEach((node) => { if (node) frag.appendChild(node); });
+  container.replaceChildren(frag);
+}
+
+function debounce(fn, delayMs = 200) {
+  let timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delayMs);
+  };
+}
+
+function announce(message) {
+  const region = $('#sr-announcer');
+  if (region) region.textContent = message;
+}
+
 // Parsing and status
 const toNumber = (value) => (String(value ?? '').trim() === '' ? NaN : Number(value));
 
@@ -444,16 +465,18 @@ function renderRows() {
       dataset: { remove: String(i) },
     })),
   ]));
-  $('#rows').replaceChildren(...rows);
+  $('#rows');
+  renderBatch($('#rows'), rows);
 }
 
 function renderFilterOptions() {
   const { city, specialty } = APP_STATE.filters;
   const makeOpt = ([value, label], selected) => el('option', { value, textContent: label, selected: value === selected });
   const cities = [...new Set(HOSPITALS.map((h) => h.city))];
-  $('#city-filter').replaceChildren(...[['all', t('cityAll')], ...cities.map((c) => [c, c])].map((pair) => makeOpt(pair, city)));
-  $('#specialty-filter').replaceChildren(
-    ...[['all', t('specialtyAll')], ...Object.entries(SPECIALTY_KEYS).map(([v, k]) => [v, t(k)])].map((pair) => makeOpt(pair, specialty)),
+  renderBatch($('#city-filter'), [['all', t('cityAll')], ...cities.map((c) => [c, c])].map((pair) => makeOpt(pair, city)));
+  renderBatch(
+    $('#specialty-filter'),
+    [['all', t('specialtyAll')], ...Object.entries(SPECIALTY_KEYS).map(([v, k]) => [v, t(k)])].map((pair) => makeOpt(pair, specialty)),
   );
 }
 
@@ -610,7 +633,7 @@ function renderPatient() {
   const summary = summaryText();
   roleEl('patient', '#patient-summary').textContent = summary;
   roleEl('patient', '#listen-summary').dataset.say = summary;
-  roleEl('patient', '#biomarker-grid').replaceChildren(...APP_STATE.reports.map(biomarkerCardNode));
+  renderBatch(roleEl('patient', '#biomarker-grid'), APP_STATE.reports.map(biomarkerCardNode));
 
   const sysCard = roleEl('patient', '#patient-systems-card');
   const sysGrid = roleEl('patient', '#patient-systems');
@@ -618,7 +641,7 @@ function renderPatient() {
   if (sysCard && sysGrid && sysDisclaimer) {
     const mapped = mapPhysiologicalSystems(APP_STATE.reports, APP_STATE.lang);
     sysCard.hidden = mapped.systems.length === 0;
-    sysGrid.replaceChildren(...mapped.systems.map((sys) => el('article', { className: 'card system-card' }, [
+    renderBatch(sysGrid, mapped.systems.map((sys) => el('article', { className: 'card system-card' }, [
       el('h3', { textContent: sys.title }),
       el('div', { className: 'pill-group' }, sys.markers.map((m) => el('span', { className: 'pill out', textContent: m }))),
       el('p', { textContent: sys.explanation }),
@@ -722,7 +745,7 @@ function animateGauges() {
 function renderCaregiver() {
   const apiChecks = APP_STATE.report?.caregiver?.checklist?.[APP_STATE.lang];
   const checks = Array.isArray(apiChecks) && apiChecks.length ? apiChecks : T[APP_STATE.lang].checks;
-  roleEl('caregiver', '#checklist').replaceChildren(...checks.map((text, i) => el('li', {}, el('label', {}, [
+  renderBatch(roleEl('caregiver', '#checklist'), checks.map((text, i) => el('li', {}, el('label', {}, [
     el('input', { type: 'checkbox', checked: Boolean(APP_STATE.checklist[i]), dataset: { check: String(i) } }),
     el('span', { textContent: text }),
   ]))));
@@ -751,7 +774,7 @@ function renderDoctor() {
       ]);
     })
     : [el('tr', {}, el('td', { colSpan: 5, textContent: t('noReports') }))];
-  roleEl('doctor', '#triage-body').replaceChildren(...rows);
+  renderBatch(roleEl('doctor', '#triage-body'), rows);
 
   const apiDeltas = APP_STATE.report?.doctor?.deltas;
   const deltas = Array.isArray(apiDeltas) && apiDeltas.length
@@ -760,7 +783,7 @@ function renderDoctor() {
   const deltaNodes = deltas.length
     ? deltas.map((d) => el('li', { className: 'delta-item' }, [el('strong', { textContent: d.name }), el('span', { textContent: d.change_text })]))
     : [el('li', { className: 'note', textContent: t('noDeltas') })];
-  roleEl('doctor', '#doctor-deltas').replaceChildren(...deltaNodes);
+  renderBatch(roleEl('doctor', '#doctor-deltas'), deltaNodes);
 }
 
 function renderChat() {
@@ -779,7 +802,7 @@ function renderChat() {
       ]);
     })
     : [el('li', { className: 'msg' }, el('p', { textContent: t('empty') }))];
-  log.replaceChildren(...nodes);
+  renderBatch(log, nodes);
 }
 
 function distanceKm(lat1, lng1, lat2, lng2) {
@@ -879,7 +902,7 @@ function filterHospitals() {
     ]);
   });
 
-  $('#hospital-grid').replaceChildren(...cards);
+  renderBatch($('#hospital-grid'), cards);
   $('#hospital-empty').hidden = list.length > 0;
   if (active) {
     updateHospitalMap({ lat: active.lat, lng: active.lng, label: `${active.name}, ${active.city}` });
@@ -915,12 +938,14 @@ function setLanguage(lang) {
   console.debug('[lang] set', lang);
   applyStaticText();
   renderAll();
+  announce(`${t('language')}: ${lang.toUpperCase()}`);
 }
 
 function setRole(role) {
   APP_STATE.role = role;
   console.debug('[role] set', role);
   $$('[data-role]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.role === role)));
+  announce(t(ROLE_KEYS[role] || 'rolePatient'));
 
   // Completely remove inactive role containers from the live DOM/layout.
   const panelReport = $('#panel-report');
@@ -1370,7 +1395,17 @@ function setSpeaking(button, on) {
   if (!on && APP_STATE.speaking === button) APP_STATE.speaking = null;
 }
 
+let lastFocusedBeforeModal = null;
+
+function closeVisitBrief() {
+  const modal = $('#visit-brief-modal');
+  if (modal?.open) modal.close();
+  lastFocusedBeforeModal?.focus?.();
+  lastFocusedBeforeModal = null;
+}
+
 function exportVisitBrief() {
+  lastFocusedBeforeModal = document.activeElement;
   const flagged = APP_STATE.reports.filter((r) => statusOf(r) !== 'in');
   $('#brief-date').textContent = t('briefFor', { d: new Date().toLocaleDateString(LANG_TAGS[APP_STATE.lang]) });
   const rows = flagged.length
@@ -1381,9 +1416,11 @@ function exportVisitBrief() {
       el('td', { textContent: t(STATUS[statusOf(r)].key) }),
     ]))
     : [el('tr', {}, el('td', { colSpan: 4, textContent: t('noFlags') }))];
-  $('#brief-flagged').replaceChildren(...rows);
+  renderBatch($('#brief-flagged'), rows);
   renderPinsList($('#brief-questions'));
-  $('#visit-brief-modal').showModal();
+  const modal = $('#visit-brief-modal');
+  modal.showModal();
+  $('#close-brief')?.focus?.();
   console.debug('[brief] opened', { flagged: flagged.length, pinned: APP_STATE.pinnedQuestions.length });
 }
 
@@ -1493,8 +1530,9 @@ function bindEvents() {
     if (button) removeRow(Number(button.dataset.remove));
   });
 
-  $('#city-filter').addEventListener('change', (e) => { APP_STATE.filters.city = e.target.value; APP_STATE.selectedHospitalId = null; filterHospitals(); });
-  $('#specialty-filter').addEventListener('change', (e) => { APP_STATE.filters.specialty = e.target.value; APP_STATE.selectedHospitalId = null; filterHospitals(); });
+  const debouncedFilterHospitals = debounce(filterHospitals, 200);
+  $('#city-filter').addEventListener('change', (e) => { APP_STATE.filters.city = e.target.value; APP_STATE.selectedHospitalId = null; debouncedFilterHospitals(); });
+  $('#specialty-filter').addEventListener('change', (e) => { APP_STATE.filters.specialty = e.target.value; APP_STATE.selectedHospitalId = null; debouncedFilterHospitals(); });
   $('#locate-me')?.addEventListener('click', locateUser);
   $('#hospital-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-hospital-id]');
@@ -1515,7 +1553,33 @@ function bindEvents() {
   $('#copy-patient-link').addEventListener('click', (e) => copyShareLink('patient', e.currentTarget));
   $('#copy-doctor-link').addEventListener('click', (e) => copyShareLink('doctor', e.currentTarget));
   $('#print-brief').addEventListener('click', () => window.print());
-  $('#close-brief').addEventListener('click', () => $('#visit-brief-modal').close());
+  $('#close-brief').addEventListener('click', closeVisitBrief);
+  $('#visit-brief-modal').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeVisitBrief();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = [...$('#visit-brief-modal').querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])')]
+      .filter((node) => !node.disabled);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#policy-popover').hidden) {
+      togglePolicy();
+      $('#policy-toggle')?.focus();
+    }
+  });
 
   document.addEventListener('click', (e) => {
     const say = e.target.closest('[data-say]');

@@ -70,7 +70,10 @@ function createAppRuntime() {
     replaceChildren(...nodes) {
       this.children.forEach((c) => { if (c && 'parentElement' in c) c.parentElement = null; });
       this.children = [];
-      nodes.forEach((n) => this.appendChild(n));
+      nodes.forEach((n) => {
+        if (n && n.isFragment) n.children.slice().forEach((c) => this.appendChild(c));
+        else this.appendChild(n);
+      });
     }
     scrollIntoView() {}
     showModal() {}
@@ -110,6 +113,7 @@ function createAppRuntime() {
 
   const root = el('body', {}, [
     el('header', { id: 'nav-header' }, [
+      el('p', { id: 'sr-announcer' }),
       el('div', { id: 'role-switch' }, [
         el('button', { dataset: { role: 'patient' } }),
         el('button', { dataset: { role: 'caregiver' } }),
@@ -198,6 +202,11 @@ function createAppRuntime() {
     querySelector: (sel) => root.querySelector(sel),
     querySelectorAll: (sel) => root.querySelectorAll(sel),
     createElement: (tag) => new FakeElement(tag),
+    createDocumentFragment: () => {
+      const frag = new FakeElement('#fragment');
+      frag.isFragment = true;
+      return frag;
+    },
     createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt) }),
     addEventListener: () => {},
   };

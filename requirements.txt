@@ -1,8 +1,11 @@
 flask
 flask-cors
+flask-compress
+gunicorn
 google-genai
 pymupdf
 pillow
 python-dotenv
 edge-tts
 gTTS
+pytest

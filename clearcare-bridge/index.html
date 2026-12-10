@@ -11,10 +11,11 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+    <a href="#main-content" class="skip-link" data-i18n="skip">Skip to main content</a>
 
     <header id="nav-header" class="glass">
       <h1 class="brand">ClearCare Bridge</h1>
+      <p id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
       <nav aria-label="Role view switcher">
         <div id="role-switch" class="role-switch" role="group" aria-label="Choose role view">
           <button type="button" data-role="patient" aria-pressed="true" aria-label="Switch to Patient view" data-i18n="rolePatient">Patient</button>
@@ -38,7 +39,7 @@
       </div>
     </header>
 
-    <main id="main">
+    <main id="main-content" tabindex="-1">
       <section id="upload-zone" class="bento bento-upload" aria-labelledby="upload-title">
         <article class="card glass" id="dropzone-card">
           <h2 id="upload-title" data-i18n="uploadTitle">Your lab report</h2>
@@ -46,7 +47,7 @@
             <span data-i18n="dropHint">Drop a PDF, JPG or PNG here, or click to choose a file</span>
             <input id="file-input" class="sr-only" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" aria-label="Choose lab report PDF or image file">
           </label>
-          <p id="file-status" class="status" role="status" aria-live="polite"></p>
+          <p id="file-status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
           <p class="privacy" data-i18n="privacy">Privacy: files are processed only in temporary memory (RAM) for analysis, never saved to disk, and immediately erased when you press Delete My Data.</p>
           <button type="button" id="load-sample" class="secondary" aria-label="Load sample 2-date CBC lab report" data-i18n="loadSample">Load Sample 2-Date CBC Report</button>
         </article>
@@ -90,7 +91,7 @@
           <section id="patient-view" class="bento-role bento-patient" data-role-view="patient" aria-label="Patient view">
             <article class="card glass summary bento-span">
               <h2 data-i18n="summaryTitle">In plain words</h2>
-              <p id="patient-summary"></p>
+              <p id="patient-summary" aria-live="polite" aria-atomic="true"></p>
               <button type="button" id="listen-summary" class="listen" aria-label="Listen to plain-language summary audio" data-i18n="listenSummary">Listen Summary</button>
             </article>
             <div id="biomarker-grid" class="bento-2col bento-span"></div>
@@ -215,7 +216,7 @@
       <p data-i18n="disclaimer">Non-diagnostic summary based on the values entered. It does not diagnose, prescribe or replace medical advice. Discuss every result with your doctor.</p>
     </footer>
 
-    <dialog id="visit-brief-modal" aria-labelledby="brief-title">
+    <dialog id="visit-brief-modal" aria-labelledby="brief-title" aria-modal="true">
       <article class="brief">
         <h2 id="brief-title" data-i18n="briefTitle">Visit Brief</h2>
         <p id="brief-date" class="note"></p>
